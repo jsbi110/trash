@@ -1,7 +1,10 @@
 package com.jsbi110.autoytdlp
 
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.*
@@ -61,6 +64,20 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
     var progress by remember { mutableFloatStateOf(0f) }
     var showAllFormats by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var cookiesPath by remember { mutableStateOf<String?>(null) }
+    var skipErrors by remember { mutableStateOf(true) }
+    val cookiePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val destination = File(context.filesDir, "yt-dlp-cookies.txt")
+                context.contentResolver.openInputStream(uri)?.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
+                cookiesPath = destination.absolutePath
+                status = "쿠키 파일을 가져왔습니다."
+            } catch (e: Exception) {
+                status = "쿠키 파일을 읽지 못했습니다: " + (e.message ?: "오류")
+            }
+        }
+    }
 
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Ink, onPrimary = Color.White,
@@ -96,6 +113,11 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                                 val request = YtDlpRequest(target)
                                                     .addOption("--dump-single-json")
                                                     .addOption("--skip-download")
+                                                cookiesPath?.let { request.addOption("--cookies", it) }
+                                                if (skipErrors) {
+                                                    request.addOption("--ignore-errors")
+                                                    request.addOption("--no-abort-on-error")
+                                                }
                                                 YtDlp.executeAsync(request, null).get()
                                             }
                                             if (!response.isSuccess) {
@@ -170,6 +192,17 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("4. 다운로드", style = MaterialTheme.typography.titleMedium)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text("브라우저 쿠키", style = MaterialTheme.typography.bodyMedium)
+                                Text(if (cookiesPath == null) "쿠키를 가져오면 인증이 필요한 영상의 403을 줄일 수 있습니다." else "쿠키 파일이 앱 내부에 저장되어 있습니다.", color = Muted, fontSize = 11.sp)
+                            }
+                            OutlinedButton(onClick = { cookiePicker.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("가져오기") }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("오류가 난 영상 건너뛰기", style = MaterialTheme.typography.bodyMedium)
+                            Switch(checked = skipErrors, onCheckedChange = { skipErrors = it })
+                        }
                         Text(
                             "현재는 단일 포맷을 앱 전용 다운로드 폴더에 저장합니다. 영상·음성 스트림 별도 선택과 병합, 저장 위치 선택은 다음 단계에서 연결합니다.",
                             color = Muted, fontSize = 12.sp
@@ -203,7 +236,11 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                             val request = YtDlpRequest(target)
                                                 .setOutputTemplate(template)
                                                 .addOption("-f", formatId)
-                                                .addOption("--no-warnings")
+                                            cookiesPath?.let { request.addOption("--cookies", it) }
+                                            if (skipErrors) {
+                                                request.addOption("--ignore-errors")
+                                                request.addOption("--no-abort-on-error")
+                                            }
                                             val future: Future<YtDlpResponse> = withContext(Dispatchers.IO) {
                                                 YtDlp.executeAsync(request) { pct, _, line ->
                                                     progress = pct.coerceIn(0f, 100f)
