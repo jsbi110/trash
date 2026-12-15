@@ -65,7 +65,6 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
     var showAllFormats by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var cookiesPath by remember { mutableStateOf<String?>(null) }
-    var skipErrors by remember { mutableStateOf(true) }
     val cookiePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -114,10 +113,6 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                                     .addOption("--dump-single-json")
                                                     .addOption("--skip-download")
                                                 cookiesPath?.let { request.addOption("--cookies", it) }
-                                                if (skipErrors) {
-                                                    request.addOption("--ignore-errors")
-                                                    request.addOption("--no-abort-on-error")
-                                                }
                                                 YtDlp.executeAsync(request, null).get()
                                             }
                                             if (!response.isSuccess) {
@@ -199,10 +194,6 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                             }
                             OutlinedButton(onClick = { cookiePicker.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("가져오기") }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("오류가 난 영상 건너뛰기", style = MaterialTheme.typography.bodyMedium)
-                            Switch(checked = skipErrors, onCheckedChange = { skipErrors = it })
-                        }
                         Text(
                             "현재는 단일 포맷을 앱 전용 다운로드 폴더에 저장합니다. 영상·음성 스트림 별도 선택과 병합, 저장 위치 선택은 다음 단계에서 연결합니다.",
                             color = Muted, fontSize = 12.sp
@@ -221,6 +212,42 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                 }
                             }
                         }
+                        OutlinedButton(
+                            onClick = {
+                                val target = url.trim()
+                                if (activity != null && target.isNotBlank()) {
+                                    busy = true
+                                    progress = 0f
+                                    status = "분석을 생략하고 기본 화질로 바로 다운로드합니다…"
+                                    activity.lifecycleScope.launch {
+                                        try {
+                                            val outputDir = File(context.getExternalFilesDir(null), "downloads").apply { mkdirs() }
+                                            val template = File(outputDir, "%(title)s.%(ext)s").absolutePath
+                                            val request = YtDlpRequest(target)
+                                                .setOutputTemplate(template)
+                                                .addOption("-f", "bestvideo*+bestaudio/best")
+                                                .addOption("--ignore-errors")
+                                                .addOption("--no-abort-on-error")
+                                            cookiesPath?.let { request.addOption("--cookies", it) }
+                                            val future: Future<YtDlpResponse> = withContext(Dispatchers.IO) {
+                                                YtDlp.executeAsync(request) { pct, _, line ->
+                                                    progress = pct.coerceIn(0f, 100f)
+                                                    if (line.isNotBlank()) status = line
+                                                }
+                                            }
+                                            val response = withContext(Dispatchers.IO) { future.get() }
+                                            status = if (response.isSuccess)
+                                                "다운로드 작업 완료 · 저장 위치: " + outputDir.absolutePath
+                                            else "다운로드 실패 (코드 " + response.getExitCode() + "): " + response.getErrorOutput()
+                                        } catch (e: Exception) {
+                                            status = "다운로드 오류: " + (e.cause?.message ?: e.message)
+                                        } finally { busy = false }
+                                    }
+                                }
+                            },
+                            enabled = !busy && url.isNotBlank() && engineReady,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("분석 건너뛰고 바로 다운로드") }
                         Button(
                             onClick = {
                                 val target = url.trim()
@@ -237,10 +264,6 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                                 .setOutputTemplate(template)
                                                 .addOption("-f", formatId)
                                             cookiesPath?.let { request.addOption("--cookies", it) }
-                                            if (skipErrors) {
-                                                request.addOption("--ignore-errors")
-                                                request.addOption("--no-abort-on-error")
-                                            }
                                             val future: Future<YtDlpResponse> = withContext(Dispatchers.IO) {
                                                 YtDlp.executeAsync(request) { pct, _, line ->
                                                     progress = pct.coerceIn(0f, 100f)
