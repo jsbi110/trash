@@ -73,7 +73,6 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("auto yt-dlp", fontSize = 27.sp, color = Ink)
-                    Text("미디어 다운로드 자동화 · yt-dlp 엔진", color = Muted, fontSize = 13.sp)
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -97,7 +96,6 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                                 val request = YtDlpRequest(target)
                                                     .addOption("--dump-single-json")
                                                     .addOption("--skip-download")
-                                                    .addOption("--no-warnings")
                                                 YtDlp.executeAsync(request, null).get()
                                             }
                                             if (!response.isSuccess) {
