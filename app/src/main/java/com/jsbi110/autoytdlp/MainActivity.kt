@@ -113,7 +113,7 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                                     .addOption("--dump-single-json")
                                                     .addOption("--skip-download")
                                                 cookiesPath?.let { request.addOption("--cookies", it) }
-                                                request.addOption("--extractor-args", "youtube:player_client=default,web_embedded")
+                                                request.addOption("--extractor-args", "youtube:player_client=default,-tv_downgraded")
                                                 YtDlp.executeAsync(request, null).get()
                                             }
                                             if (!response.isSuccess) {
@@ -230,7 +230,7 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                                 .addOption("--ignore-errors")
                                                 .addOption("--no-abort-on-error")
                                             cookiesPath?.let { request.addOption("--cookies", it) }
-                                            request.addOption("--extractor-args", "youtube:player_client=default,web_embedded")
+                                            request.addOption("--extractor-args", "youtube:player_client=default,-tv_downgraded")
                                             val future: Future<YtDlpResponse> = withContext(Dispatchers.IO) {
                                                 YtDlp.executeAsync(request) { pct, _, line ->
                                                     progress = pct.coerceIn(0f, 100f)
@@ -266,7 +266,7 @@ private fun AutoYtDlpApp(engineReady: Boolean) {
                                                 .setOutputTemplate(template)
                                                 .addOption("-f", formatId)
                                             cookiesPath?.let { request.addOption("--cookies", it) }
-                                            request.addOption("--extractor-args", "youtube:player_client=default,web_embedded")
+                                            request.addOption("--extractor-args", "youtube:player_client=default,-tv_downgraded")
                                             val future: Future<YtDlpResponse> = withContext(Dispatchers.IO) {
                                                 YtDlp.executeAsync(request) { pct, _, line ->
                                                     progress = pct.coerceIn(0f, 100f)
